@@ -44,11 +44,7 @@ export default function App() {
   const [adminMode, setAdminMode] = useState(false);
   const [adminAuthenticated, setAdminAuthenticated] = useState(false);
   const [initialAdminSection, setInitialAdminSection] = useState<AdminSection>('overview');
-  const [playerOnlyMode, setPlayerOnlyMode] = useState<boolean>(
-    () =>
-      (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_APP_MODE ===
-      'player'
-  );
+  const [playerOnlyMode] = useState<boolean>(true);
 
   const [backendConnected, setBackendConnected] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(true);
@@ -111,13 +107,6 @@ export default function App() {
       setLoading(true);
       try {
         const health = await api.checkHealth();
-        const isPlayerOnly =
-          health.appMode === 'player' ||
-          (import.meta as unknown as { env?: Record<string, string | undefined> }).env
-            ?.VITE_APP_MODE === 'player';
-        if (active && isPlayerOnly) {
-          setPlayerOnlyMode(true);
-        }
         if (!api.getPlayerToken()) {
           try {
             const demo = await api.demoLogin('usr-rafi');
@@ -134,7 +123,7 @@ export default function App() {
           const urlParams = new URLSearchParams(window.location.search);
           const linkedTournament = urlParams.get('tournament');
           const adminSectionParam = urlParams.get('admin');
-          if (adminSectionParam && !isPlayerOnly) {
+          if (adminSectionParam && !playerOnlyMode) {
             const validSections: AdminSection[] = [
               'overview',
               'create',
