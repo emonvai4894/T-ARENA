@@ -1,4 +1,4 @@
-import { Award, CheckCircle2, Crown, Flame, History, Search, ShieldAlert, Swords, Trophy, UserCheck, XCircle } from 'lucide-react';
+import { CheckCircle2, Crown, Search, Swords, Trophy, UserCheck, XCircle } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { formatNum, translations, type Lang } from '../../lib/i18n';
 import type { LeaderboardEntry, MatchRecord, WinnerRecord } from '../../types/tournament';
@@ -24,7 +24,6 @@ export function LeaderboardView({ entries, winners, matches, currentCarromId, la
   const playerOutcomes = useMemo(() => {
     const map = new Map<string, { status: 'Champion' | 'Winner' | 'Eliminated' | 'Active'; subtitle: string }>();
     
-    // Check champions & winners from winners table
     for (const w of winners) {
       const key = w.carromPlayerId.toUpperCase();
       if (w.placement === 'Champion') {
@@ -34,7 +33,6 @@ export function LeaderboardView({ entries, winners, matches, currentCarromId, la
       }
     }
 
-    // Check matches for recent outcomes
     for (const m of matches) {
       if (m.status === 'Completed' && m.winnerRegistrationId) {
         const winnerCarromId =
@@ -112,7 +110,7 @@ export function LeaderboardView({ entries, winners, matches, currentCarromId, la
         </div>
       </div>
 
-      {/* Mode Tabs: All Players vs Match Results */}
+      {/* Mode Tabs */}
       <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
         <button
           type="button"
@@ -169,99 +167,79 @@ export function LeaderboardView({ entries, winners, matches, currentCarromId, la
             })}
           </div>
 
-          {/* Players List Table */}
-          <div className="card-elevated overflow-hidden">
+          {/* Clean Modern Player Cards List (No Wins/Losses/Titles columns) */}
+          <div className="space-y-2.5">
             {filteredPlayers.length === 0 ? (
-              <div className="p-8 text-center">
+              <div className="card-elevated p-8 text-center">
                 <Trophy className="w-8 h-8 text-slate-300 mx-auto" />
                 <p className="text-xs font-semibold text-slate-700 mt-2">{t.noPlayersFound}</p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-slate-100 bg-[#F6FBF8] text-[10.5px] font-semibold text-slate-500">
-                      <th className="py-2.5 px-3">#</th>
-                      <th className="py-2.5 px-3">{t.player}</th>
-                      <th className="py-2.5 px-3">{t.statusColumn}</th>
-                      <th className="py-2.5 px-3 text-right">{t.wins}</th>
-                      <th className="py-2.5 px-3 text-right">{t.losses}</th>
-                      <th className="py-2.5 px-3 text-right">{t.titles}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 text-xs">
-                    {filteredPlayers.map((entry, idx) => {
-                      const isMe = entry.carromPoolId === currentCarromId;
-                      const isChampion = entry.outcomeStatus === 'Champion';
-                      const isWinner = entry.outcomeStatus === 'Winner';
-                      const isLost = entry.outcomeStatus === 'Eliminated';
+              filteredPlayers.map((entry, idx) => {
+                const isMe = entry.carromPoolId === currentCarromId;
+                const isChampion = entry.outcomeStatus === 'Champion';
+                const isWinner = entry.outcomeStatus === 'Winner';
+                const isLost = entry.outcomeStatus === 'Eliminated';
 
-                      return (
-                        <tr
-                          key={entry.id}
-                          className={isMe ? 'bg-[#E6F5ED]/60' : 'hover:bg-[#F6FBF8]/70'}
-                        >
-                          <td className="py-3 px-3 font-mono-nums font-bold text-slate-500">
-                            {formatNum(idx + 1, lang)}
-                          </td>
-                          <td className="py-3 px-3">
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="w-8 h-8 rounded-xl bg-slate-100 overflow-hidden flex items-center justify-center shrink-0 text-xs font-bold text-[#087443]">
-                                {entry.avatarUrl ? (
-                                  <img
-                                    src={entry.avatarUrl}
-                                    alt={entry.username}
-                                    referrerPolicy="no-referrer"
-                                    className="w-full h-full object-cover"
-                                  />
-                                ) : (
-                                  entry.username.slice(0, 2).toUpperCase()
-                                )}
-                              </div>
-                              <div className="min-w-0">
-                                <p className="font-bold text-[#111827] truncate flex items-center gap-1.5">
-                                  {entry.username}
-                                  {isMe && <span className="text-[#15965B] text-[10px]">{t.youTag}</span>}
-                                </p>
-                                <p className="text-[10px] text-slate-500 font-mono-nums">
-                                  {entry.carromPoolId}
-                                </p>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="py-3 px-3">
-                            <span
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-bold ${
-                                isChampion
-                                  ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                                  : isWinner
-                                    ? 'bg-[#E6F5ED] text-[#087443] border border-[#15965B]/30'
-                                    : isLost
-                                      ? 'bg-rose-50 text-rose-800 border border-rose-200'
-                                      : 'bg-slate-100 text-slate-700'
-                              }`}
-                            >
-                              {isChampion ? <Crown className="w-3 h-3 text-amber-600" /> : null}
-                              {isWinner ? <CheckCircle2 className="w-3 h-3 text-[#15965B]" /> : null}
-                              {isLost ? <XCircle className="w-3 h-3 text-rose-600" /> : null}
-                              <span>{entry.outcomeText}</span>
+                return (
+                  <div
+                    key={entry.id}
+                    className={`card-elevated p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all ${
+                      isMe ? 'ring-2 ring-[#15965B]/30 bg-[#E6F5ED]/40' : 'hover:border-[#15965B]/30'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-6 text-xs font-mono-nums font-bold text-slate-400 shrink-0 text-center">
+                        {formatNum(idx + 1, lang)}
+                      </span>
+                      <div className="w-10 h-10 rounded-xl bg-slate-100 overflow-hidden flex items-center justify-center shrink-0 text-xs font-bold text-[#087443] shadow-xs">
+                        {entry.avatarUrl ? (
+                          <img
+                            src={entry.avatarUrl}
+                            alt={entry.username}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          entry.username.slice(0, 2).toUpperCase()
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-display text-sm font-bold text-[#111827] truncate flex items-center gap-1.5">
+                          {entry.username}
+                          {isMe && (
+                            <span className="px-1.5 py-0.5 rounded-md bg-[#15965B] text-white text-[9.5px] font-bold">
+                              {t.youTag}
                             </span>
-                          </td>
-                          <td className="py-3 px-3 text-right font-mono-nums font-bold text-[#15965B]">
-                            {formatNum(entry.wins, lang)}
-                          </td>
-                          <td className="py-3 px-3 text-right font-mono-nums text-slate-600">
-                            {formatNum(entry.losses, lang)}
-                          </td>
-                          <td className="py-3 px-3 text-right font-mono-nums font-bold text-[#111827]">
-                            {formatNum(entry.championships, lang)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                          )}
+                        </p>
+                        <p className="text-[11px] text-slate-500 font-mono-nums">
+                          {entry.carromPoolId}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-end shrink-0">
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shadow-xs ${
+                          isChampion
+                            ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                            : isWinner
+                              ? 'bg-[#E6F5ED] text-[#087443] border border-[#15965B]/30'
+                              : isLost
+                                ? 'bg-rose-50 text-rose-800 border border-rose-200'
+                                : 'bg-slate-100 text-slate-700'
+                        }`}
+                      >
+                        {isChampion ? <Crown className="w-3.5 h-3.5 text-amber-600 shrink-0" /> : null}
+                        {isWinner ? <CheckCircle2 className="w-3.5 h-3.5 text-[#15965B] shrink-0" /> : null}
+                        {isLost ? <XCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" /> : null}
+                        <span className="truncate">{entry.outcomeText}</span>
+                      </span>
+                    </div>
+                  </div>
+                );
+              })
             )}
           </div>
         </>
@@ -293,7 +271,7 @@ export function LeaderboardView({ entries, winners, matches, currentCarromId, la
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center bg-[#F2F6F4]/70 p-3 rounded-xl border border-slate-200/60">
                       {/* Player 1 */}
-                      <div className={`flex items-center justify-between gap-2 p-2 rounded-lg ${p1Won ? 'bg-[#E6F5ED] border border-[#15965B]/30' : 'bg-white'}`}>
+                      <div className={`flex items-center justify-between gap-2 p-2.5 rounded-lg ${p1Won ? 'bg-[#E6F5ED] border border-[#15965B]/30 shadow-xs' : 'bg-white'}`}>
                         <div className="min-w-0">
                           <p className="text-xs font-bold text-[#111827] truncate flex items-center gap-1.5">
                             {match.player1Username}
@@ -307,7 +285,7 @@ export function LeaderboardView({ entries, winners, matches, currentCarromId, la
                       </div>
 
                       {/* Player 2 */}
-                      <div className={`flex items-center justify-between gap-2 p-2 rounded-lg ${p2Won ? 'bg-[#E6F5ED] border border-[#15965B]/30' : 'bg-white'}`}>
+                      <div className={`flex items-center justify-between gap-2 p-2.5 rounded-lg ${p2Won ? 'bg-[#E6F5ED] border border-[#15965B]/30 shadow-xs' : 'bg-white'}`}>
                         <div className="min-w-0">
                           <p className="text-xs font-bold text-[#111827] truncate flex items-center gap-1.5">
                             {match.player2Username || 'বাই (Bye)'}
