@@ -1592,7 +1592,8 @@ export function AdminDashboard({
                               {t.publish}
                             </button>
                           )}
-                          {trn.status === 'Open' && (
+                          {(trn.status === 'Open' || trn.status === 'Draft') &&
+                            (trn.registeredCount || 0) < trn.maxCapacity && (
                             <button
                               type="button"
                               onClick={() => handleSeedPlayers(trn.id)}

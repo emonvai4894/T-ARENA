@@ -656,10 +656,68 @@ async function startServer() {
   });
 
   // 3. Player Auth & Profile
+  const DEMO_PLAYER_PRESETS: Array<{
+    id: string;
+    username: string;
+    carromPoolId: string;
+    contactNumber: string;
+  }> = [
+    { id: 'usr-rafi', username: 'RafiStriker', carromPoolId: 'CP-882140', contactNumber: '01711000101' },
+    { id: 'usr-tanvir', username: 'TanvirAce', carromPoolId: 'CP-904512', contactNumber: '01711000102' },
+    { id: 'usr-sakib', username: 'SakibShot', carromPoolId: 'CP-774219', contactNumber: '01711000103' },
+    { id: 'usr-mehedi', username: 'MehediKing', carromPoolId: 'CP-663810', contactNumber: '01711000104' },
+    { id: 'usr-nabil', username: 'NabilAim', carromPoolId: 'CP-552904', contactNumber: '01711000105' },
+    { id: 'usr-fahim', username: 'FahimPro', carromPoolId: 'CP-441820', contactNumber: '01711000106' },
+    { id: 'usr-arman', username: 'ArmanCue', carromPoolId: 'CP-339104', contactNumber: '01711000107' },
+    { id: 'usr-siam', username: 'SiamStar', carromPoolId: 'CP-228450', contactNumber: '01711000108' },
+    { id: 'usr-tariq', username: 'TariqBoss', carromPoolId: 'CP-117390', contactNumber: '01711000109' },
+    { id: 'usr-shanto', username: 'ShantoClub', carromPoolId: 'CP-998120', contactNumber: '01711000110' },
+    { id: 'usr-hasan', username: 'HasanAce', carromPoolId: 'CP-887230', contactNumber: '01711000111' },
+    { id: 'usr-noman', username: 'NomanHit', carromPoolId: 'CP-776340', contactNumber: '01711000112' },
+    { id: 'usr-imran', username: 'ImranChamp', carromPoolId: 'CP-665450', contactNumber: '01711000113' },
+    { id: 'usr-rakib', username: 'RakibBD', carromPoolId: 'CP-554560', contactNumber: '01711000114' },
+    { id: 'usr-sajib', username: 'SajibStriker', carromPoolId: 'CP-443670', contactNumber: '01711000115' },
+    { id: 'usr-jubayer', username: 'JubayerX', carromPoolId: 'CP-332780', contactNumber: '01711000116' },
+  ];
+
+  function createDemoUserRecord(preset: {
+    id: string;
+    username: string;
+    carromPoolId: string;
+    contactNumber: string;
+  }) {
+    return {
+      id: preset.id,
+      username: preset.username,
+      carromPoolId: preset.carromPoolId,
+      email: `${preset.username.toLowerCase()}@demo.tarena`,
+      contactNumber: preset.contactNumber,
+      avatarUrl: '',
+      role: 'player' as const,
+      status: 'active' as const,
+      wins: 0,
+      losses: 0,
+      tournamentsPlayed: 0,
+      championships: 0,
+      achievements: ['T ARENA Demo Challenger'],
+      isDemo: true,
+      createdAt: new Date().toISOString(),
+      passwordHash: hashSecret('demo1234'),
+    };
+  }
+
   app.post('/api/auth/player/demo-login', (req, res) => {
     const state = store.getState();
     const requestedId = typeof req.body?.userId === 'string' ? req.body.userId : 'usr-rafi';
-    const user = state.users.find((u) => u.id === requestedId && u.role === 'player' && u.isDemo);
+    let user = state.users.find((u) => u.id === requestedId && u.role === 'player' && u.isDemo);
+    if (!user) {
+      const preset = DEMO_PLAYER_PRESETS.find((p) => p.id === requestedId);
+      if (preset) {
+        user = createDemoUserRecord(preset);
+        state.users.push(user);
+        store.persist();
+      }
+    }
     if (!user) {
       res.status(404).json({ error: 'Demo player account not found.' });
       return;
@@ -1539,17 +1597,64 @@ async function startServer() {
 
     const currentRegs = state.registrations.filter((r) => r.tournamentId === tournament.id);
     const registeredUserIds = new Set(currentRegs.map((r) => r.userId));
-    const availableDemoUsers = state.users.filter(
-      (u) => u.role === 'player' && !registeredUserIds.has(u.id)
-    );
+    const registeredCarromIds = new Set(currentRegs.map((r) => r.carromPlayerId.toUpperCase()));
 
     const needed = Math.max(0, tournament.maxCapacity - currentRegs.length);
-    const toSeed = availableDemoUsers.slice(0, needed);
-
-    if (toSeed.length === 0) {
-      res.status(409).json({ error: 'Tournament is already at full capacity or no demo players available.' });
+    if (needed === 0) {
+      res.status(409).json({ error: 'Tournament is already at full capacity.' });
       return;
     }
+
+    const existingAvailable = state.users.filter(
+      (u) =>
+        u.role === 'player' &&
+        !registeredUserIds.has(u.id) &&
+        !registeredCarromIds.has(u.carromPoolId.toUpperCase())
+    );
+
+    const toSeed = existingAvailable.slice(0, needed);
+
+    // Dynamically create demo Carrom Pool players if existing pool isn't enough to fill slots
+    let presetIdx = 0;
+    let extraSeq = 1;
+    while (toSeed.length < needed) {
+      let candidate;
+      if (presetIdx < DEMO_PLAYER_PRESETS.length) {
+        const preset = DEMO_PLAYER_PRESETS[presetIdx++];
+        if (
+          state.users.some(
+            (u) =>
+              u.id === preset.id ||
+              u.carromPoolId.toUpperCase() === preset.carromPoolId.toUpperCase()
+          )
+        ) {
+          continue;
+        }
+        candidate = createDemoUserRecord(preset);
+      } else {
+        const suffix = crypto.randomInt(100000, 999999);
+        const carromId = `CP-${suffix}`;
+        if (
+          state.users.some((u) => u.carromPoolId.toUpperCase() === carromId) ||
+          registeredCarromIds.has(carromId)
+        ) {
+          continue;
+        }
+        candidate = createDemoUserRecord({
+          id: `usr-demo-${crypto.randomUUID().slice(0, 6)}`,
+          username: `CarromPro_${extraSeq++}`,
+          carromPoolId: carromId,
+          contactNumber: `017${crypto.randomInt(10000000, 99999999)}`,
+        });
+      }
+      state.users.push(candidate);
+      registeredUserIds.add(candidate.id);
+      registeredCarromIds.add(candidate.carromPoolId.toUpperCase());
+      toSeed.push(candidate);
+    }
+
+    let nextSeed =
+      currentRegs.reduce((max, r) => Math.max(max, r.seedNumber || 0), 0) + 1;
 
     const seededRegistrations: TournamentRegistration[] = [];
     const seededPayments: PaymentRecord[] = [];
@@ -1566,7 +1671,8 @@ async function startServer() {
         carromUsername: p.username,
         carromPlayerId: p.carromPoolId,
         contactNumber: p.contactNumber,
-        status: 'Pending',
+        status: 'Confirmed',
+        seedNumber: nextSeed++,
         createdAt: nowIso,
       };
 
@@ -1583,7 +1689,8 @@ async function startServer() {
         amount: tournament.entryFee,
         transactionId: `SEED${crypto.randomInt(10000, 99999)}`,
         senderNumber: p.contactNumber,
-        status: 'Pending',
+        status: 'Approved',
+        reviewedAt: nowIso,
         createdAt: nowIso,
       };
 
