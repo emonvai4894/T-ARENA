@@ -53,7 +53,8 @@ export function startStreamSession(
   matchId: string,
   streamerPlayerId: string,
   streamerName: string,
-  streamTitle?: string
+  streamTitle?: string,
+  videoMimeType?: string
 ): LiveStreamSession {
   ensureRecordingsDir();
   const state = store.getState();
@@ -63,6 +64,10 @@ export function startStreamSession(
   // Check if active session already exists for this match
   const existing = state.liveStreams.find((s) => s.matchId === matchId && s.status === 'live');
   if (existing) {
+    if (videoMimeType) {
+      existing.videoMimeType = videoMimeType;
+      store.persist();
+    }
     return existing;
   }
 
@@ -97,7 +102,7 @@ export function startStreamSession(
     matchNumber: match?.matchNumber || 1,
     score: initialScore,
     streamTitle: streamTitle || `${tournament?.title || 'T ARENA'} - ${match?.roundLabel || 'Live Match'}`,
-    videoMimeType: 'video/webm;codecs=vp8,opus',
+    videoMimeType: videoMimeType || 'video/webm;codecs=vp8',
   };
 
   // Open recording file stream

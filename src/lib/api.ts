@@ -315,6 +315,7 @@ class ApiClient {
     streamerPlayerId?: string;
     streamerName?: string;
     streamTitle?: string;
+    videoMimeType?: string;
   }) {
     return this.request<{ session: LiveStreamSession }>(
       '/api/live/streams/start',

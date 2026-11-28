@@ -32,7 +32,7 @@ liveRouter.get('/streams/:id', (req, res) => {
 });
 
 liveRouter.post('/streams/start', (req, res) => {
-  const { matchId, streamerPlayerId, streamerName, streamTitle } = req.body || {};
+  const { matchId, streamerPlayerId, streamerName, streamTitle, videoMimeType } = req.body || {};
   if (!matchId) {
     res.status(400).json({ error: 'matchId is required' });
     return;
@@ -41,7 +41,8 @@ liveRouter.post('/streams/start', (req, res) => {
     String(matchId),
     String(streamerPlayerId || 'player'),
     String(streamerName || 'Carrom Streamer'),
-    typeof streamTitle === 'string' ? streamTitle : undefined
+    typeof streamTitle === 'string' ? streamTitle : undefined,
+    typeof videoMimeType === 'string' ? videoMimeType : undefined
   );
   res.status(201).json({ session });
 });

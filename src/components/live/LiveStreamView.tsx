@@ -74,7 +74,7 @@ export function LiveStreamView({
 
   useEffect(() => {
     fetchLiveStreams();
-    const interval = setInterval(fetchLiveStreams, 8000);
+    const interval = setInterval(fetchLiveStreams, 4000);
     return () => clearInterval(interval);
   }, []);
 
@@ -85,9 +85,38 @@ export function LiveStreamView({
     setLiveScore(activeStream.score);
     setViewerCount(activeStream.viewerCount || 1);
 
-    // Initialize MediaSource for real-time WebM chunk playback
     chunkQueueRef.current = [];
-    if ('MediaSource' in window && MediaSource.isTypeSupported('video/webm; codecs="vp8,opus"')) {
+    const flushQueue = () => {
+      const sb = sourceBufferRef.current;
+      if (!sb || sb.updating || chunkQueueRef.current.length === 0) return;
+      const next = chunkQueueRef.current.shift();
+      if (next) {
+        try {
+          sb.appendBuffer(next);
+        } catch {
+          // Drop corrupted/stale chunk and keep going
+        }
+      }
+    };
+
+    const resolveSupportedSourceMime = (preferred?: string): string => {
+      if (typeof MediaSource === 'undefined') return '';
+      const list = [
+        preferred,
+        'video/webm;codecs=vp8',
+        'video/webm; codecs="vp8"',
+        'video/webm;codecs=vp8,opus',
+        'video/webm; codecs="vp8,opus"',
+        'video/webm',
+      ].filter((x): x is string => Boolean(x));
+      for (const candidate of list) {
+        if (MediaSource.isTypeSupported(candidate)) return candidate;
+      }
+      return '';
+    };
+
+    const sourceMime = resolveSupportedSourceMime(activeStream.videoMimeType);
+    if (sourceMime) {
       const ms = new MediaSource();
       mediaSourceRef.current = ms;
 
@@ -97,22 +126,11 @@ export function LiveStreamView({
 
       ms.addEventListener('sourceopen', () => {
         try {
-          const sb = ms.addSourceBuffer('video/webm; codecs="vp8,opus"');
+          const sb = ms.addSourceBuffer(sourceMime);
           sb.mode = 'sequence';
           sourceBufferRef.current = sb;
-
-          sb.addEventListener('updateend', () => {
-            if (chunkQueueRef.current.length > 0 && !sb.updating) {
-              const next = chunkQueueRef.current.shift();
-              if (next) {
-                try {
-                  sb.appendBuffer(next);
-                } catch {
-                  // Buffer full or format error
-                }
-              }
-            }
-          });
+          sb.addEventListener('updateend', flushQueue);
+          flushQueue();
         } catch {
           // MediaSource fallback
         }
@@ -134,16 +152,8 @@ export function LiveStreamView({
         const arrayBuffer =
           e.data instanceof ArrayBuffer ? e.data : await (e.data as Blob).arrayBuffer();
 
-        const sb = sourceBufferRef.current;
-        if (sb && !sb.updating) {
-          try {
-            sb.appendBuffer(arrayBuffer);
-          } catch {
-            chunkQueueRef.current.push(arrayBuffer);
-          }
-        } else {
-          chunkQueueRef.current.push(arrayBuffer);
-        }
+        chunkQueueRef.current.push(arrayBuffer);
+        flushQueue();
 
         if (videoRef.current && videoRef.current.paused) {
           videoRef.current.play().catch(() => {});
