@@ -3,30 +3,26 @@ import {
   BarChart3,
   Bell,
   Home,
-  Radio,
   Swords,
   Trophy,
-  Video,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { AdminAuthGate } from './components/admin/AdminAuthGate';
 import { AdminDashboard, type AdminSection } from './components/admin/AdminDashboard';
-import { LiveStreamView } from './components/live/LiveStreamView';
 import { HomeView } from './components/player/HomeView';
 import { LeaderboardView } from './components/player/LeaderboardView';
 import { MyMatchesView } from './components/player/MyMatchesView';
 import { PlayerAuthModal } from './components/player/PlayerAuthModal';
 import { TournamentDetailView } from './components/player/TournamentDetailView';
 import { TournamentsView } from './components/player/TournamentsView';
-import { ReplaysView } from './components/replay/ReplaysView';
 import { BrandLogo } from './components/ui/BrandLogo';
 import { ToastContainer, type ToastItem } from './components/ui/Toast';
 import { api, formatDateTime, type BootstrapPayload } from './lib/api';
 import { formatNum, localizeNotification, translations, type Lang } from './lib/i18n';
 import type { UserProfile } from './types/tournament';
 
-type NavTab = 'home' | 'tournaments' | 'matches' | 'live' | 'replays' | 'leaderboard';
+type NavTab = 'home' | 'tournaments' | 'matches' | 'leaderboard';
 
 function getInitialLang(): Lang {
   try {
@@ -136,7 +132,6 @@ export default function App() {
               'matches',
               'results',
               'prizes',
-              'live_control',
               'whatsapp',
               'backup',
               'settings',
@@ -212,15 +207,10 @@ export default function App() {
   const unreadCount = bootstrap?.notifications.filter((n) => !n.read).length || 0;
   const currencySymbol = bootstrap?.paymentConfig.currencySymbol || 'BDT';
 
-  const activeLiveCount =
-    bootstrap?.liveStreams?.filter((stream) => stream.status === 'live').length || 0;
-
-  const navTabs: Array<{ id: NavTab; label: string; icon: typeof Home; badge?: number }> = [
+  const navTabs: Array<{ id: NavTab; label: string; icon: typeof Home }> = [
     { id: 'home', label: t.navHome, icon: Home },
     { id: 'tournaments', label: t.navTournaments, icon: Trophy },
     { id: 'matches', label: t.navMatches, icon: Swords },
-    { id: 'live', label: t.navLive, icon: Radio, badge: activeLiveCount },
-    { id: 'replays', label: t.navReplays, icon: Video },
     { id: 'leaderboard', label: t.navLeaderboard, icon: BarChart3 },
   ];
 
@@ -243,8 +233,8 @@ export default function App() {
             <BrandLogo lang={lang} />
           </button>
 
-          {/* Desktop Navigation Links */}
-          <nav className="hidden md:flex items-center gap-5" aria-label="Primary navigation">
+          {/* Desktop Navigation Links (4 concise tabs, no Profile tab) */}
+          <nav className="hidden md:flex items-center gap-6" aria-label="Primary navigation">
             {navTabs.map((tab) => {
               const isActive = !adminMode && !selectedTournamentId && activeTab === tab.id;
               return (
@@ -252,18 +242,13 @@ export default function App() {
                   key={tab.id}
                   type="button"
                   onClick={() => handleNavigateTab(tab.id)}
-                  className={`py-1.5 text-sm font-semibold whitespace-nowrap shrink-0 border-b-2 transition-colors inline-flex items-center gap-1.5 ${
+                  className={`py-1.5 text-sm font-semibold whitespace-nowrap shrink-0 border-b-2 transition-colors ${
                     isActive
                       ? 'text-[#15965B] border-[#15965B]'
                       : 'text-slate-600 border-transparent hover:text-[#111827]'
                   }`}
                 >
                   {tab.label}
-                  {tab.badge && tab.badge > 0 ? (
-                    <span className="px-1.5 py-0.5 text-[10px] font-bold bg-red-600 text-white rounded-full animate-pulse">
-                      {formatNum(tab.badge, lang)}
-                    </span>
-                  ) : null}
                 </button>
               );
             })}
@@ -444,21 +429,6 @@ export default function App() {
               />
             )}
 
-            {activeTab === 'live' && (
-              <LiveStreamView
-                currentUser={bootstrap.currentUser}
-                lang={lang}
-                initialLiveStreams={bootstrap.liveStreams || []}
-                onOpenTournament={(id) => handleOpenTournament(id, false)}
-                onSuccess={onSuccess}
-                onError={onError}
-              />
-            )}
-
-            {activeTab === 'replays' && (
-              <ReplaysView replays={bootstrap.replays || []} lang={lang} />
-            )}
-
             {activeTab === 'leaderboard' && (
               <LeaderboardView
                 entries={bootstrap.leaderboard}
@@ -486,13 +456,13 @@ export default function App() {
         )}
       </main>
 
-      {/* Mobile Floating Rounded-Full Bottom Navigation Dock */}
+      {/* Mobile Floating Rounded-Full Bottom Navigation Dock (4 Clean Tabs, No Profile) */}
       {!adminMode && (
         <nav
           aria-label="Mobile navigation"
-          className="md:hidden fixed bottom-2.5 left-2.5 right-2.5 max-w-md mx-auto z-40 rounded-full bg-white/95 backdrop-blur-md shadow-[0_8px_24px_rgba(15,35,24,0.12)] p-1"
+          className="md:hidden fixed bottom-2.5 left-5 right-5 max-w-xs mx-auto z-40 rounded-full bg-white/95 backdrop-blur-md shadow-[0_8px_24px_rgba(15,35,24,0.12)] p-1"
         >
-          <div className="grid grid-cols-6 items-center gap-0.5">
+          <div className="grid grid-cols-4 items-center gap-0.5">
             {navTabs.map((tab) => {
               const Icon = tab.icon;
               const isActive = !selectedTournamentId && activeTab === tab.id;
@@ -501,19 +471,16 @@ export default function App() {
                   key={tab.id}
                   type="button"
                   onClick={() => handleNavigateTab(tab.id)}
-                  className={`relative min-h-[40px] rounded-full flex flex-col items-center justify-center gap-0.5 px-0.5 transition-all ${
+                  className={`min-h-[40px] rounded-full flex flex-col items-center justify-center gap-0.5 px-1 transition-all ${
                     isActive
                       ? 'bg-[#E6F5ED] text-[#15965B]'
                       : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" strokeWidth={isActive ? 2.4 : 1.9} />
-                  <span className="text-[8.5px] font-semibold tracking-tight whitespace-nowrap truncate max-w-full">
+                  <Icon className="w-4 h-4" strokeWidth={isActive ? 2.4 : 1.9} />
+                  <span className="text-[9.5px] font-semibold tracking-tight whitespace-nowrap">
                     {tab.label}
                   </span>
-                  {tab.badge && tab.badge > 0 ? (
-                    <span className="absolute top-1 right-2 w-2 h-2 rounded-full bg-red-600 animate-ping" />
-                  ) : null}
                 </button>
               );
             })}

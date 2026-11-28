@@ -1,11 +1,10 @@
 import 'dotenv/config';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import http from 'node:http';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { createEncryptedBackup, restoreEncryptedBackup } from './server/backup.ts';
-import { DATA_DIR, RECORDINGS_DIR, SESSION_SECRET_FILE, UPLOADS_DIR } from './server/paths.ts';
+import { DATA_DIR, SESSION_SECRET_FILE, UPLOADS_DIR } from './server/paths.ts';
 import {
   computeRoundLabel,
   DEFAULT_WHATSAPP_TEMPLATES,
@@ -14,13 +13,6 @@ import {
   store,
   verifySecret,
 } from './server/store.ts';
-import {
-  setupLiveStreamingServer,
-  startStreamSession,
-  stopStreamSession,
-  updateLiveStreamScore,
-} from './server/streaming.ts';
-import { liveRouter, replaysRouter } from './server/routes/live.ts';
 import {
   cancelPendingRealPairing,
   hasRegisteredWhatsAppCreds,
@@ -59,8 +51,6 @@ import type {
   TournamentStatus,
   UserProfile,
   WhatsAppToggleKey,
-  LiveStreamSession,
-  MatchReplay,
 } from './src/types/tournament.ts';
 
 const PORT = Number(process.env.PORT || 3000);
@@ -650,8 +640,6 @@ async function startServer() {
       myRegistrations: playerRegistrations,
       myPayments: playerPayments,
       myMatches: playerMatches,
-      liveStreams: state.liveStreams.filter((s) => s.status === 'live'),
-      replays: state.matchReplays.slice(0, 50),
     });
   });
 
@@ -1300,26 +1288,7 @@ async function startServer() {
     res.status(201).json({ match, report: log });
   });
 
-  // 6. Live Streaming and Replays
-  app.use('/api/live', liveRouter);
-  app.use('/api/replays', replaysRouter);
-
-  app.post('/api/admin/live/:id/terminate', requireAdmin, async (req, res) => {
-    const replay = await stopStreamSession(req.params.id);
-    res.json({ ok: true, replay });
-  });
-
-  app.delete('/api/admin/replays/:id', requireAdmin, (req, res) => {
-    const state = store.getState();
-    const idx = state.matchReplays.findIndex((r) => r.id === req.params.id);
-    if (idx !== -1) {
-      state.matchReplays.splice(idx, 1);
-      store.persist();
-    }
-    res.json({ ok: true });
-  });
-
-  // 7. Admin Protected Routes
+  // 6. Admin Protected Routes
   app.get('/api/admin/dashboard', requireAdmin, (_req, res) => {
     const state = store.getState();
     const tournaments = enrichTournaments(state.tournaments);
@@ -1347,8 +1316,6 @@ async function startServer() {
       winners: state.winners,
       settings: state.settings,
       whatsapp: getWhatsAppAdminPayload(),
-      liveStreams: state.liveStreams,
-      replays: state.matchReplays,
     });
   });
 
@@ -2237,12 +2204,32 @@ async function startServer() {
 
     // Dispatch verified WhatsApp notifications in Bengali with player @mentions
     if (tournament) {
+      const formatResultPlayerBlock = (
+        index: number,
+        badge: string,
+        reg: typeof winnerReg,
+        fallbackName: string,
+        mentionSet: Set<string>
+      ) => {
+        const numLabel = `${toBnDigits(index + 1)}.`;
+        if (!reg) {
+          return `${numLabel} ${badge} *${fallbackName}*`;
+        }
+        const playerText = buildMentionedPlayer(
+          reg.carromUsername,
+          reg.carromPlayerId,
+          reg.id,
+          mentionSet
+        );
+        return `${numLabel} ${badge} ${playerText}\n    🆔 আইডি: \`${reg.carromPlayerId}\``;
+      };
+
       const resultMentions = new Set<string>();
       const winnerLabel = winnerReg
-        ? `• ${buildMentionedPlayer(winnerReg.carromUsername, winnerReg.carromPlayerId, winnerReg.id, resultMentions)} (${winnerReg.carromPlayerId})`
-        : `• ${match.winnerUsername || 'বিজয়ী'}`;
+        ? formatResultPlayerBlock(0, '🏆', winnerReg, match.winnerUsername || 'বিজয়ী', resultMentions)
+        : `১. 🏆 *${match.winnerUsername || 'বিজয়ী'}*`;
       const eliminatedLabel = loserReg
-        ? `• ${buildMentionedPlayer(loserReg.carromUsername, loserReg.carromPlayerId, loserReg.id, resultMentions)} (${loserReg.carromPlayerId})`
+        ? formatResultPlayerBlock(0, '❌', loserReg, 'বাদ পড়া খেলোয়াড়', resultMentions)
         : '• কেউ নয়';
       const bnMatchRound = translateWaRoundLabel(match.roundLabel);
 
@@ -2283,20 +2270,18 @@ async function startServer() {
             winnerList:
               advancingRegs.length > 0
                 ? advancingRegs
-                    .map(
-                      (r) =>
-                        `• ${buildMentionedPlayer(r.carromUsername, r.carromPlayerId, r.id, roundMentions)} (${r.carromPlayerId})`
+                    .map((r, idx) =>
+                      formatResultPlayerBlock(idx, '🏆', r, r.carromUsername, roundMentions)
                     )
-                    .join('\n')
+                    .join('\n\n')
                 : winnerLabel,
             eliminatedList:
               eliminatedRegs.length > 0
                 ? eliminatedRegs
-                    .map(
-                      (r) =>
-                        `• ${buildMentionedPlayer(r.carromUsername, r.carromPlayerId, r.id, roundMentions)} (${r.carromPlayerId})`
+                    .map((r, idx) =>
+                      formatResultPlayerBlock(idx, '❌', r, r.carromUsername, roundMentions)
                     )
-                    .join('\n')
+                    .join('\n\n')
                 : eliminatedLabel,
           });
           await dispatchWhatsAppEvent({
@@ -3375,10 +3360,7 @@ async function startServer() {
     }
   }
 
-  const server = http.createServer(app);
-  setupLiveStreamingServer(server);
-
-  server.listen(PORT, '0.0.0.0', () => {
+  app.listen(PORT, '0.0.0.0', () => {
     console.log(`T ARENA server (${APP_MODE}) listening on http://0.0.0.0:${PORT}`);
   });
 }

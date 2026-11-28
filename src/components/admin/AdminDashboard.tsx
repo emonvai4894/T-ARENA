@@ -16,7 +16,6 @@ import {
   PauseCircle,
   PlayCircle,
   PlusCircle,
-  Radio,
   Settings,
   ShieldAlert,
   Swords,
@@ -58,7 +57,6 @@ import type {
 import { MatchStatusLabel } from '../player/BracketView';
 import { TournamentStatusText } from '../player/TournamentCard';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { AdminLiveControl } from './AdminLiveControl';
 import { BackupRestoreCard } from './BackupRestoreCard';
 import { LotteryControlPanel } from './LotteryControlPanel';
 import { WhatsAppBotPanel } from './WhatsAppBotPanel';
@@ -73,7 +71,6 @@ export type AdminSection =
   | 'matches'
   | 'results'
   | 'prizes'
-  | 'live_control'
   | 'whatsapp'
   | 'backup'
   | 'settings';
@@ -691,12 +688,6 @@ export function AdminDashboard({
     { id: 'results', label: t.adminNavResults, icon: BarChart3 },
     { id: 'prizes', label: t.adminNavPrizes, icon: Award },
     {
-      id: 'live_control',
-      label: lang === 'bn' ? 'লাইভ কন্ট্রোল' : 'Live Stream Control',
-      icon: Radio,
-      badge: data?.liveStreams?.filter((s) => s.status === 'live').length || 0,
-    },
-    {
       id: 'whatsapp',
       label: t.adminNavWhatsapp,
       icon: MessageSquare,
@@ -776,20 +767,6 @@ export function AdminDashboard({
       description: t.featDescPrizes,
       icon: Award,
       meta: data ? `${formatNum(data.winners.length, lang)}` : undefined,
-    },
-    {
-      id: 'live_control',
-      title: lang === 'bn' ? 'লাইভ স্ট্রিম ও রেফারি কন্ট্রোল' : 'Live Stream & Referee Control',
-      description:
-        lang === 'bn'
-          ? 'চলমান লাইভ স্ট্রিম পর্যবেক্ষণ, রিয়েল-টাইম স্কোরবোর্ড পরিচালনা এবং রিপ্লে সংরক্ষণ'
-          : 'Monitor active streams, operate real-time scoreboard & manage match recordings',
-      icon: Radio,
-      meta:
-        data?.liveStreams && data.liveStreams.filter((s) => s.status === 'live').length > 0
-          ? `${formatNum(data.liveStreams.filter((s) => s.status === 'live').length, lang)} LIVE`
-          : undefined,
-      highlight: Boolean(data?.liveStreams && data.liveStreams.some((s) => s.status === 'live')),
     },
     {
       id: 'whatsapp',
@@ -2436,18 +2413,6 @@ export function AdminDashboard({
                     />
                   )}
                 </div>
-              )}
-
-              {/* 10.5 LIVE STREAM & REFEREE CONTROL */}
-              {section === 'live_control' && (
-                <AdminLiveControl
-                  liveStreams={data.liveStreams || []}
-                  replays={data.replays || []}
-                  lang={lang}
-                  onRefresh={refreshAll}
-                  onSuccess={onSuccess}
-                  onError={onError}
-                />
               )}
 
               {/* 11. WHATSAPP BOT */}

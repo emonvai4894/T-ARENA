@@ -15,10 +15,6 @@ import type {
   WhatsAppAdminPayload,
   WhatsAppToggleKey,
   WinnerRecord,
-  LiveStreamSession,
-  MatchReplay,
-  LiveCarromScore,
-  LiveChatMessage,
 } from '../types/tournament';
 
 export interface BootstrapPayload {
@@ -32,8 +28,6 @@ export interface BootstrapPayload {
   myRegistrations: TournamentRegistration[];
   myPayments: PaymentRecord[];
   myMatches: MatchRecord[];
-  liveStreams: LiveStreamSession[];
-  replays: MatchReplay[];
 }
 
 export interface TournamentDetailPayload {
@@ -295,97 +289,6 @@ class ApiClient {
       { method: 'POST', body: JSON.stringify(payload) },
       'player'
     );
-  }
-
-  // Live Streaming & Replays
-  public getLiveStreams() {
-    return this.request<{ streams: LiveStreamSession[] }>('/api/live/streams', { method: 'GET' }, 'none');
-  }
-
-  public getLiveStream(id: string) {
-    return this.request<{ stream: LiveStreamSession; messages: LiveChatMessage[] }>(
-      `/api/live/streams/${encodeURIComponent(id)}`,
-      { method: 'GET' },
-      'none'
-    );
-  }
-
-  public startLiveStream(payload: {
-    matchId: string;
-    streamerPlayerId?: string;
-    streamerName?: string;
-    streamTitle?: string;
-    videoMimeType?: string;
-  }) {
-    return this.request<{ session: LiveStreamSession }>(
-      '/api/live/streams/start',
-      { method: 'POST', body: JSON.stringify(payload) },
-      'player'
-    );
-  }
-
-  public stopLiveStream(streamId: string) {
-    return this.request<{ ok: boolean; replay: MatchReplay | null }>(
-      `/api/live/streams/${encodeURIComponent(streamId)}/stop`,
-      { method: 'POST' },
-      'player'
-    );
-  }
-
-  public updateLiveScore(streamId: string, score: Partial<LiveCarromScore>) {
-    return this.request<{ ok: boolean; score: LiveCarromScore }>(
-      `/api/live/streams/${encodeURIComponent(streamId)}/score`,
-      { method: 'POST', body: JSON.stringify({ score }) },
-      'none'
-    );
-  }
-
-  public getReplays() {
-    return this.request<{ replays: MatchReplay[] }>('/api/replays', { method: 'GET' }, 'none');
-  }
-
-  public getReplay(id: string) {
-    return this.request<{ replay: MatchReplay }>(
-      `/api/replays/${encodeURIComponent(id)}`,
-      { method: 'GET' },
-      'none'
-    );
-  }
-
-  public deleteReplay(id: string) {
-    return this.request<{ ok: boolean }>(
-      `/api/admin/replays/${encodeURIComponent(id)}`,
-      { method: 'DELETE' },
-      'admin'
-    );
-  }
-
-  public terminateLiveStream(id: string) {
-    return this.request<{ ok: boolean; replay: MatchReplay | null }>(
-      `/api/admin/live/${encodeURIComponent(id)}/terminate`,
-      { method: 'POST' },
-      'admin'
-    );
-  }
-
-  public getLiveWebSocketUrl(streamId?: string, role: string = 'viewer', username: string = 'Viewer'): string {
-    const loc = window.location;
-    const proto = loc.protocol === 'https:' ? 'wss:' : 'ws:';
-    let base = `${proto}//${loc.host}`;
-    if (this.baseUrl) {
-      try {
-        const u = new URL(this.baseUrl);
-        const uProto = u.protocol === 'https:' ? 'wss:' : 'ws:';
-        base = `${uProto}//${u.host}`;
-      } catch {
-        // Fallback to location
-      }
-    }
-    const params = new URLSearchParams();
-    if (streamId) params.set('streamId', streamId);
-    params.set('role', role);
-    params.set('username', username);
-    return `${base}/ws/live?${params.toString()}`;
   }
 
   // Admin endpoints

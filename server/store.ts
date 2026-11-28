@@ -16,9 +16,6 @@ import type {
   WhatsAppGroupInfo,
   WhatsAppMessageLog,
   WhatsAppToggleKey,
-  LiveStreamSession,
-  MatchReplay,
-  LiveChatMessage,
 } from '../src/types/tournament.ts';
 
 interface StoredUser extends UserProfile {
@@ -66,7 +63,7 @@ export const DEFAULT_WHATSAPP_TEMPLATES: Record<WhatsAppToggleKey, string> = {
   matchLiveUpdates:
     '🔴 *লাইভ ম্যাচ আপডেট — T ARENA*\n\n🏆 *{{tournamentName}}* ({{roundLabel}})\n⚔️ {{matchTitle}}\n📌 অবস্থা: *{{matchStatus}}*\n🔗 লাইভ ম্যাচ লিংক: {{liveLink}}',
   winnerLoserList:
-    '📢 *ম্যাচের ফলাফল যাচাইকৃত — T ARENA*\n\n🏆 *{{tournamentName}}* ({{roundLabel}})\n📊 স্কোর: {{scoreLine}}\n\n*বিজয়ী তালিকা 🏆*\n{{winnerList}}\n\n*বাদ পড়া তালিকা ❌*\n{{eliminatedList}}',
+    '📢 *ম্যাচের ফলাফল যাচাইকৃত — T ARENA*\n\n🏆 টুর্নামেন্ট: *{{tournamentName}}*\n🎯 রাউন্ড: *{{roundLabel}}*\n📊 স্কোর: {{scoreLine}}\n\n━━━━━━━━━━━━━━━\n🏆 *বিজয়ী তালিকা*\n━━━━━━━━━━━━━━━\n{{winnerList}}\n\n━━━━━━━━━━━━━━━\n❌ *বাদ পড়া তালিকা*\n━━━━━━━━━━━━━━━\n{{eliminatedList}}',
   championAnnouncement:
     '👑 *টুর্নামেন্ট চ্যাম্পিয়ন ঘোষণা — T ARENA*\n\n🏆 টুর্নামেন্ট: *{{tournamentName}}*\n🥇 চ্যাম্পিয়ন: {{championMention}} (*{{championName}}* · `{{championId}}`)\n💰 চ্যাম্পিয়ন পুরস্কার: *{{championPrize}}*\n🥈 রানার-আপ: {{runnerUpMention}} (*{{runnerUpName}}* · {{runnerUpPrize}})\n\nT ARENA ইস্পোর্টসের পক্ষ থেকে প্রাণঢালা অভিনন্দন! 🎉',
 };
@@ -115,9 +112,6 @@ export interface DatabaseState {
   settings: AdminSettings;
   whatsappConfig: ServerWhatsAppConfig;
   whatsappMessages: WhatsAppMessageLog[];
-  liveStreams: LiveStreamSession[];
-  matchReplays: MatchReplay[];
-  liveChatMessages: LiveChatMessage[];
 }
 
 export function hashSecret(secret: string): string {
@@ -173,9 +167,6 @@ function createSeedState(): DatabaseState {
     },
     whatsappConfig: createDefaultWhatsAppConfig(),
     whatsappMessages: [],
-    liveStreams: [],
-    matchReplays: [],
-    liveChatMessages: [],
   };
 }
 
@@ -204,6 +195,11 @@ class CarromStore {
               }
               if (tpl.championAnnouncement?.includes('💰 চ্যাম্পিয়ন পুরস্কার: *{{championPrize}} টাকা*')) {
                 tpl.championAnnouncement = DEFAULT_WHATSAPP_TEMPLATES.championAnnouncement;
+              }
+              if (
+                tpl.winnerLoserList?.includes('*বিজয়ী তালিকা 🏆*\n{{winnerList}}')
+              ) {
+                tpl.winnerLoserList = DEFAULT_WHATSAPP_TEMPLATES.winnerLoserList;
               }
               if (tpl.lotteryPublished?.includes('OFFICIAL LOTTERY MATCH LIST — CARROM X')) {
                 parsed.whatsappConfig.templates = {
@@ -240,15 +236,6 @@ class CarromStore {
           }
           if (!Array.isArray(parsed.whatsappMessages)) {
             parsed.whatsappMessages = [];
-          }
-          if (!Array.isArray(parsed.liveStreams)) {
-            parsed.liveStreams = [];
-          }
-          if (!Array.isArray(parsed.matchReplays)) {
-            parsed.matchReplays = [];
-          }
-          if (!Array.isArray(parsed.liveChatMessages)) {
-            parsed.liveChatMessages = [];
           }
           return parsed as DatabaseState;
         }
@@ -325,9 +312,6 @@ class CarromStore {
       whatsappMessages: Array.isArray(nextState.whatsappMessages)
         ? nextState.whatsappMessages
         : [],
-      liveStreams: Array.isArray(nextState.liveStreams) ? nextState.liveStreams : [],
-      matchReplays: Array.isArray(nextState.matchReplays) ? nextState.matchReplays : [],
-      liveChatMessages: Array.isArray(nextState.liveChatMessages) ? nextState.liveChatMessages : [],
     };
     this.saveState(this.state);
   }

@@ -44,7 +44,6 @@ export const DB_FILE = path.join(DATA_DIR, 'carromx-db.json');
 export const WA_AUTH_DIR = path.join(DATA_DIR, 'wa-auth');
 export const WA_CREDS_FILE = path.join(WA_AUTH_DIR, 'creds.json');
 export const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
-export const RECORDINGS_DIR = path.join(DATA_DIR, 'recordings');
 export const SESSION_SECRET_FILE = path.join(DATA_DIR, '.session-secret');
 
 function detectMountedVolume(dirPath: string): boolean {
