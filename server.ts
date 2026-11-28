@@ -592,8 +592,12 @@ async function startServer() {
       ? state.notifications.filter((n) => n.carromPlayerId === currentUser?.carromPoolId)
       : [];
 
-    const clientDeviceId =
+    const rawDeviceId =
       typeof req.headers['x-device-id'] === 'string' ? req.headers['x-device-id'].trim() : '';
+    const clientDeviceId =
+      rawDeviceId && rawDeviceId !== 'dev_fallback' && rawDeviceId !== 'server_device'
+        ? rawDeviceId
+        : '';
 
     const playerRegistrations = state.registrations.filter((r) => {
       if (currentUser && (r.userId === currentUser.id || r.carromPlayerId === currentUser.carromPoolId)) {
@@ -744,13 +748,39 @@ async function startServer() {
       return;
     }
 
-    const duplicate = state.users.find(
-      (u) =>
-        u.carromPoolId.toUpperCase() === carromPoolId ||
-        (email && u.email.toLowerCase() === email)
+    const existingByCarromId = state.users.find(
+      (u) => u.carromPoolId.toUpperCase() === carromPoolId
     );
-    if (duplicate) {
+    const existingByEmail = email
+      ? state.users.find((u) => u.email.toLowerCase() === email && u.id !== existingByCarromId?.id)
+      : undefined;
+
+    if (existingByEmail) {
       res.status(409).json({ error: 'An account with this Carrom Pool ID or email already exists.' });
+      return;
+    }
+
+    if (existingByCarromId && existingByCarromId.passwordHash !== '') {
+      res.status(409).json({ error: 'An account with this Carrom Pool ID or email already exists.' });
+      return;
+    }
+
+    if (existingByCarromId && existingByCarromId.passwordHash === '') {
+      existingByCarromId.username = username;
+      existingByCarromId.contactNumber = contactNumber;
+      existingByCarromId.email =
+        email || `${username.toLowerCase().replace(/[^a-z0-9]/g, '')}@player.carromx`;
+      existingByCarromId.passwordHash = hashSecret(password);
+      existingByCarromId.achievements = ['T ARENA Verified Member'];
+      store.persist();
+
+      const token = signToken({
+        sub: existingByCarromId.id,
+        role: 'player',
+        carromPoolId: existingByCarromId.carromPoolId,
+        exp: Date.now() + 7 * 24 * 3600 * 1000,
+      });
+      res.status(201).json({ token, user: sanitizeUser(existingByCarromId) });
       return;
     }
 
@@ -1047,12 +1077,16 @@ async function startServer() {
       return;
     }
 
-    const clientDeviceId =
+    const rawDeviceId =
       typeof req.headers['x-device-id'] === 'string'
         ? req.headers['x-device-id'].trim()
         : typeof req.body?.deviceId === 'string'
           ? req.body.deviceId.trim()
           : '';
+    const clientDeviceId =
+      rawDeviceId && rawDeviceId !== 'dev_fallback' && rawDeviceId !== 'server_device'
+        ? rawDeviceId
+        : '';
 
     const confirmedCount = state.registrations.filter(
       (r) => r.tournamentId === tournament.id && r.status === 'Confirmed'
@@ -1143,10 +1177,33 @@ async function startServer() {
       return;
     }
 
-    const linkedUser =
+    let linkedUser =
       session?.role === 'player'
         ? state.users.find((u) => u.id === session.sub)
         : state.users.find((u) => u.carromPoolId.toUpperCase() === carromPlayerId);
+
+    if (!linkedUser) {
+      const slug = carromUsername.toLowerCase().replace(/[^a-z0-9]/g, '') || 'player';
+      linkedUser = {
+        id: `usr-${crypto.randomUUID().slice(0, 8)}`,
+        username: carromUsername,
+        carromPoolId: carromPlayerId,
+        email: `${slug}-${crypto.randomUUID().slice(0, 4)}@player.carromx`,
+        contactNumber,
+        avatarUrl: '',
+        role: 'player',
+        status: 'active',
+        wins: 0,
+        losses: 0,
+        tournamentsPlayed: 0,
+        championships: 0,
+        achievements: ['T ARENA Tournament Entrant'],
+        isDemo: false,
+        createdAt: new Date().toISOString(),
+        passwordHash: '',
+      };
+      state.users.push(linkedUser);
+    }
 
     const registration: TournamentRegistration = {
       id: `reg-${crypto.randomUUID().slice(0, 8)}`,

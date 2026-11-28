@@ -112,6 +112,12 @@ export function TournamentCard({
           <TournamentStatusText status={tournament.status} lang={lang} />
           <span className="text-[10.5px] text-slate-500 font-mono-nums whitespace-nowrap">
             {formatNum(confirmed, lang)}/{formatNum(capacity, lang)} {t.players}
+            {(tournament.pendingCount ?? 0) > 0 && (
+              <span className="text-amber-700 font-semibold">
+                {' '}
+                (+{formatNum(tournament.pendingCount ?? 0, lang)} {t.pending})
+              </span>
+            )}
           </span>
         </div>
 

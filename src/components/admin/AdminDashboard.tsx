@@ -16,6 +16,7 @@ import {
   PauseCircle,
   PlayCircle,
   PlusCircle,
+  RefreshCw,
   Settings,
   ShieldAlert,
   Swords,
@@ -218,40 +219,66 @@ export function AdminDashboard({
   const [newPasscode, setNewPasscode] = useState('');
   const [updatingPasscode, setUpdatingPasscode] = useState(false);
 
-  const loadDashboard = async () => {
-    setLoading(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadDashboard = async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+    } else {
+      setRefreshing(true);
+    }
     try {
       const res = await api.getAdminDashboard();
       setData(res);
-      setBkashNumber(res.settings.bkashNumber);
-      setNagadNumber(res.settings.nagadNumber);
-      setCurrencySymbol(res.settings.currencySymbol || 'BDT');
-      setPublicAppUrl(res.settings.publicAppUrl || '');
-      setAdminPanelUrl(res.settings.adminPanelUrl || '');
-      setAdminWhatsappNumber(
-        res.settings.adminWhatsappNumber || res.whatsapp?.config.adminAlertPhone || ''
-      );
-      setDefaultPayInstr(res.settings.defaultPaymentInstructions);
-      setRulesNote(res.settings.tournamentRulesNote);
-      if (res.whatsapp) {
-        setSettingsBotMode(res.whatsapp.config.connectionMode);
-        setSettingsBotApiUrl(res.whatsapp.config.botApiUrl || '');
-      }
-      if (!paymentInstructions) {
-        setPaymentInstructions(res.settings.defaultPaymentInstructions);
+      if (!silent) {
+        setBkashNumber(res.settings.bkashNumber);
+        setNagadNumber(res.settings.nagadNumber);
+        setCurrencySymbol(res.settings.currencySymbol || 'BDT');
+        setPublicAppUrl(res.settings.publicAppUrl || '');
+        setAdminPanelUrl(res.settings.adminPanelUrl || '');
+        setAdminWhatsappNumber(
+          res.settings.adminWhatsappNumber || res.whatsapp?.config.adminAlertPhone || ''
+        );
+        setDefaultPayInstr(res.settings.defaultPaymentInstructions);
+        setRulesNote(res.settings.tournamentRulesNote);
+        if (res.whatsapp) {
+          setSettingsBotMode(res.whatsapp.config.connectionMode);
+          setSettingsBotApiUrl(res.whatsapp.config.botApiUrl || '');
+        }
+        if (!paymentInstructions) {
+          setPaymentInstructions(res.settings.defaultPaymentInstructions);
+        }
       }
     } catch (err) {
-      onError(
-        lang === 'bn' ? 'অ্যাডমিন ড্যাশবোর্ড লোড ব্যর্থ' : 'Failed to load Admin Dashboard',
-        err instanceof Error ? err.message : undefined
-      );
+      if (!silent) {
+        onError(
+          lang === 'bn' ? 'অ্যাডমিন ড্যাশবোর্ড লোড ব্যর্থ' : 'Failed to load Admin Dashboard',
+          err instanceof Error ? err.message : undefined
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
+      setRefreshing(false);
     }
   };
 
   useEffect(() => {
-    loadDashboard();
+    void loadDashboard(false);
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void loadDashboard(true);
+      }
+    }, 5000);
+    const handleFocus = () => {
+      void loadDashboard(true);
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', handleFocus);
+    };
   }, []);
 
   useEffect(() => {
@@ -986,6 +1013,16 @@ export function AdminDashboard({
           </h1>
         </div>
         <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => void refreshAll()}
+            disabled={refreshing}
+            title={lang === 'bn' ? 'তথ্য রিফ্রেশ করুন' : 'Refresh'}
+            className="min-h-[38px] px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-60"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">{lang === 'bn' ? 'রিফ্রেশ' : 'Refresh'}</span>
+          </button>
           {section !== 'overview' && (
             <button
               type="button"
@@ -1544,8 +1581,14 @@ export function AdminDashboard({
                             <TournamentStatusText status={trn.status} lang={lang} />
                             <span className="text-xs text-slate-500 font-mono-nums">
                               {formatNum(trn.registeredCount ?? 0, lang)}/
-                              {formatNum(trn.maxCapacity, lang)} {t.confirmed} ·{' '}
-                              {translateRoundLabel(`Round ${trn.currentRound}`, lang)}
+                              {formatNum(trn.maxCapacity, lang)} {t.confirmed}
+                              {(trn.pendingCount ?? 0) > 0 && (
+                                <span className="text-amber-700 font-semibold">
+                                  {' '}
+                                  · {formatNum(trn.pendingCount ?? 0, lang)} {t.pending}
+                                </span>
+                              )}{' '}
+                              · {translateRoundLabel(`Round ${trn.currentRound}`, lang)}
                             </span>
                           </div>
                           <h3 className="font-display text-lg font-bold text-[#111827] mt-1">

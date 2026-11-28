@@ -283,6 +283,11 @@ export function TournamentDetailView({
             <p className="text-[10px] text-slate-500">{t.confirmed}</p>
             <p className="text-xs sm:text-sm font-extrabold text-[#111827] font-mono-nums mt-0.5">
               {formatNum(confirmedCount, lang)} / {formatNum(tournament.maxCapacity, lang)}
+              {(tournament.pendingCount ?? 0) > 0 && (
+                <span className="block text-[10.5px] font-semibold text-amber-700">
+                  +{formatNum(tournament.pendingCount ?? 0, lang)} {t.pending}
+                </span>
+              )}
             </p>
           </div>
           <div>

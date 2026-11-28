@@ -52,6 +52,8 @@ function normalizeBaseUrl(raw?: string | null): string {
 const DEVICE_ID_KEY = 'tarena_client_device_id';
 const DEVICE_JOINED_KEY = 'tarena_device_joined_tournaments';
 
+let memDeviceId: string | null = null;
+
 export function getOrCreateDeviceId(): string {
   try {
     if (typeof window === 'undefined') return 'server_device';
@@ -62,7 +64,10 @@ export function getOrCreateDeviceId(): string {
     }
     return id;
   } catch {
-    return 'dev_fallback';
+    if (!memDeviceId) {
+      memDeviceId = `dev_mem_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    }
+    return memDeviceId;
   }
 }
 

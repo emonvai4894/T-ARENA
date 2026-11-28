@@ -104,15 +104,7 @@ export default function App() {
     const init = async () => {
       setLoading(true);
       try {
-        const health = await api.checkHealth();
-        if (!api.getPlayerToken()) {
-          try {
-            const demo = await api.demoLogin('usr-rafi');
-            api.setPlayerToken(demo.token);
-          } catch {
-            // Continue unauthenticated if demo account unavailable
-          }
-        }
+        await api.checkHealth();
         const data = await api.getBootstrap();
         if (!active) return;
         setBootstrap(data);
@@ -159,10 +151,15 @@ export default function App() {
       }
     };
     init();
+    const handleFocus = () => {
+      void refreshBootstrap();
+    };
+    window.addEventListener('focus', handleFocus);
     return () => {
       active = false;
+      window.removeEventListener('focus', handleFocus);
     };
-  }, []);
+  }, [refreshBootstrap]);
 
   const handleOpenTournament = (id: string, focusJoin = false) => {
     setSelectedTournamentId(id);
