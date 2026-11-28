@@ -16,6 +16,9 @@ import type {
   WhatsAppGroupInfo,
   WhatsAppMessageLog,
   WhatsAppToggleKey,
+  LiveStreamSession,
+  MatchReplay,
+  LiveChatMessage,
 } from '../src/types/tournament.ts';
 
 interface StoredUser extends UserProfile {
@@ -112,6 +115,9 @@ export interface DatabaseState {
   settings: AdminSettings;
   whatsappConfig: ServerWhatsAppConfig;
   whatsappMessages: WhatsAppMessageLog[];
+  liveStreams: LiveStreamSession[];
+  matchReplays: MatchReplay[];
+  liveChatMessages: LiveChatMessage[];
 }
 
 export function hashSecret(secret: string): string {
@@ -167,6 +173,9 @@ function createSeedState(): DatabaseState {
     },
     whatsappConfig: createDefaultWhatsAppConfig(),
     whatsappMessages: [],
+    liveStreams: [],
+    matchReplays: [],
+    liveChatMessages: [],
   };
 }
 
@@ -231,6 +240,15 @@ class CarromStore {
           }
           if (!Array.isArray(parsed.whatsappMessages)) {
             parsed.whatsappMessages = [];
+          }
+          if (!Array.isArray(parsed.liveStreams)) {
+            parsed.liveStreams = [];
+          }
+          if (!Array.isArray(parsed.matchReplays)) {
+            parsed.matchReplays = [];
+          }
+          if (!Array.isArray(parsed.liveChatMessages)) {
+            parsed.liveChatMessages = [];
           }
           return parsed as DatabaseState;
         }
@@ -307,6 +325,9 @@ class CarromStore {
       whatsappMessages: Array.isArray(nextState.whatsappMessages)
         ? nextState.whatsappMessages
         : [],
+      liveStreams: Array.isArray(nextState.liveStreams) ? nextState.liveStreams : [],
+      matchReplays: Array.isArray(nextState.matchReplays) ? nextState.matchReplays : [],
+      liveChatMessages: Array.isArray(nextState.liveChatMessages) ? nextState.liveChatMessages : [],
     };
     this.saveState(this.state);
   }

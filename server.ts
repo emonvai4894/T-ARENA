@@ -1,10 +1,11 @@
 import 'dotenv/config';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { createEncryptedBackup, restoreEncryptedBackup } from './server/backup.ts';
-import { DATA_DIR, SESSION_SECRET_FILE, UPLOADS_DIR } from './server/paths.ts';
+import { DATA_DIR, RECORDINGS_DIR, SESSION_SECRET_FILE, UPLOADS_DIR } from './server/paths.ts';
 import {
   computeRoundLabel,
   DEFAULT_WHATSAPP_TEMPLATES,
@@ -13,6 +14,13 @@ import {
   store,
   verifySecret,
 } from './server/store.ts';
+import {
+  setupLiveStreamingServer,
+  startStreamSession,
+  stopStreamSession,
+  updateLiveStreamScore,
+} from './server/streaming.ts';
+import { liveRouter, replaysRouter } from './server/routes/live.ts';
 import {
   cancelPendingRealPairing,
   hasRegisteredWhatsAppCreds,
@@ -51,6 +59,8 @@ import type {
   TournamentStatus,
   UserProfile,
   WhatsAppToggleKey,
+  LiveStreamSession,
+  MatchReplay,
 } from './src/types/tournament.ts';
 
 const PORT = Number(process.env.PORT || 3000);
@@ -640,6 +650,8 @@ async function startServer() {
       myRegistrations: playerRegistrations,
       myPayments: playerPayments,
       myMatches: playerMatches,
+      liveStreams: state.liveStreams.filter((s) => s.status === 'live'),
+      replays: state.matchReplays.slice(0, 50),
     });
   });
 
@@ -1230,6 +1242,25 @@ async function startServer() {
     res.status(201).json({ match, report: log });
   });
 
+  // 6. Live Streaming and Replays
+  app.use('/api/live', liveRouter);
+  app.use('/api/replays', replaysRouter);
+
+  app.post('/api/admin/live/:id/terminate', requireAdmin, async (req, res) => {
+    const replay = await stopStreamSession(req.params.id);
+    res.json({ ok: true, replay });
+  });
+
+  app.delete('/api/admin/replays/:id', requireAdmin, (req, res) => {
+    const state = store.getState();
+    const idx = state.matchReplays.findIndex((r) => r.id === req.params.id);
+    if (idx !== -1) {
+      state.matchReplays.splice(idx, 1);
+      store.persist();
+    }
+    res.json({ ok: true });
+  });
+
   // 7. Admin Protected Routes
   app.get('/api/admin/dashboard', requireAdmin, (_req, res) => {
     const state = store.getState();
@@ -1258,6 +1289,8 @@ async function startServer() {
       winners: state.winners,
       settings: state.settings,
       whatsapp: getWhatsAppAdminPayload(),
+      liveStreams: state.liveStreams,
+      replays: state.matchReplays,
     });
   });
 
@@ -3235,7 +3268,10 @@ async function startServer() {
     }
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = http.createServer(app);
+  setupLiveStreamingServer(server);
+
+  server.listen(PORT, '0.0.0.0', () => {
     console.log(`T ARENA server (${APP_MODE}) listening on http://0.0.0.0:${PORT}`);
   });
 }

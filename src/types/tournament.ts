@@ -350,4 +350,82 @@ export interface AdminDashboardData {
   winners: WinnerRecord[];
   settings: AdminSettings;
   whatsapp?: WhatsAppAdminPayload;
+  liveStreams?: LiveStreamSession[];
+  replays?: MatchReplay[];
+}
+
+export type LiveStreamStatus = 'idle' | 'live' | 'ended';
+
+export interface LiveCarromScore {
+  player1Points: number;
+  player2Points: number;
+  player1BoardsWon: number;
+  player2BoardsWon: number;
+  currentBoard: number;
+  bestOfBoards: number;
+  activeTurnPlayerId?: string;
+  whitePucksRemaining: number;
+  blackPucksRemaining: number;
+  queenPocketed: boolean;
+  queenCovered: boolean;
+}
+
+export interface LiveStreamSession {
+  id: string;
+  matchId: string;
+  tournamentId: string;
+  tournamentTitle: string;
+  streamerPlayerId: string;
+  streamerName: string;
+  streamKey: string;
+  status: LiveStreamStatus;
+  startedAt: string;
+  endedAt?: string;
+  viewerCount: number;
+  player1Username: string;
+  player1CarromId: string;
+  player2Username: string;
+  player2CarromId: string;
+  roundLabel: string;
+  matchNumber: number;
+  score: LiveCarromScore;
+  streamTitle?: string;
+  recordingId?: string;
+  replayId?: string;
+  videoMimeType?: string;
+}
+
+export interface LiveChatMessage {
+  id: string;
+  streamId: string;
+  senderName: string;
+  senderRole: 'player' | 'admin' | 'viewer';
+  message: string;
+  timestamp: string;
+}
+
+export interface MatchReplay {
+  id: string;
+  matchId: string;
+  tournamentId: string;
+  tournamentTitle: string;
+  player1Username: string;
+  player1CarromId: string;
+  player2Username: string;
+  player2CarromId: string;
+  roundLabel: string;
+  matchNumber: number;
+  finalScore: {
+    player1Points: number;
+    player2Points: number;
+    player1BoardsWon: number;
+    player2BoardsWon: number;
+  };
+  winnerUsername?: string;
+  videoUrl: string;
+  thumbnailUrl?: string;
+  durationSeconds: number;
+  fileSizeBytes?: number;
+  recordedAt: string;
+  createdAt: string;
 }

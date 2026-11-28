@@ -4,12 +4,14 @@ import {
   Clock,
   CreditCard,
   LogOut,
+  Radio,
   Swords,
   UserCheck,
   X,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { api, formatCurrency, formatDateTime } from '../../lib/api';
+import { PlayerLiveDashboardModal } from '../live/PlayerLiveDashboardModal';
 import {
   formatNum,
   translatePaymentMethod,
@@ -51,6 +53,7 @@ export function MyMatchesView({
 }: MyMatchesViewProps) {
   const t = translations[lang];
   const [reportingMatch, setReportingMatch] = useState<MatchRecord | null>(null);
+  const [liveStreamingMatch, setLiveStreamingMatch] = useState<MatchRecord | null>(null);
   const [p1Score, setP1Score] = useState(0);
   const [p2Score, setP2Score] = useState(0);
   const [isDispute, setIsDispute] = useState(false);
@@ -222,21 +225,31 @@ export function MyMatchesView({
                   )}
 
                   {canReport && (
-                    <div className="flex items-center gap-2 pt-1">
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
                       <button
                         type="button"
-                        onClick={() => handleOpenReport(match, false)}
-                        className="flex-1 min-h-[34px] px-3 py-1 text-[11px] font-bold text-white bg-[#15965B] hover:bg-[#087443] rounded-xl transition-colors"
+                        onClick={() => setLiveStreamingMatch(match)}
+                        className="flex-1 min-h-[34px] px-3 py-1 text-[11px] font-bold text-white bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 rounded-xl transition-all shadow-xs flex items-center justify-center gap-1.5"
                       >
-                        {t.submitResult}
+                        <Radio className="w-3.5 h-3.5 animate-pulse text-white" />
+                        {t.startLiveBroadcast}
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenReport(match, true)}
-                        className="min-h-[34px] px-3 py-1 text-[11px] font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-xl transition-colors"
-                      >
-                        {t.dispute}
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenReport(match, false)}
+                          className="flex-1 sm:flex-initial min-h-[34px] px-3 py-1 text-[11px] font-bold text-white bg-[#15965B] hover:bg-[#087443] rounded-xl transition-colors"
+                        >
+                          {t.submitResult}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenReport(match, true)}
+                          className="min-h-[34px] px-2.5 py-1 text-[11px] font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-xl transition-colors"
+                        >
+                          {t.dispute}
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -393,6 +406,22 @@ export function MyMatchesView({
             </form>
           </div>
         </div>
+      )}
+
+      {liveStreamingMatch && (
+        <PlayerLiveDashboardModal
+          open={Boolean(liveStreamingMatch)}
+          match={liveStreamingMatch}
+          currentUserId={currentUser.id}
+          currentUsername={currentUser.username}
+          lang={lang}
+          onClose={() => {
+            setLiveStreamingMatch(null);
+            void onRefresh();
+          }}
+          onSuccess={onSuccess}
+          onError={onError}
+        />
       )}
     </div>
   );
