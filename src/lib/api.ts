@@ -49,6 +49,58 @@ function normalizeBaseUrl(raw?: string | null): string {
   }
 }
 
+const DEVICE_ID_KEY = 'tarena_client_device_id';
+const DEVICE_JOINED_KEY = 'tarena_device_joined_tournaments';
+
+export function getOrCreateDeviceId(): string {
+  try {
+    if (typeof window === 'undefined') return 'server_device';
+    let id = window.localStorage.getItem(DEVICE_ID_KEY);
+    if (!id || id.length < 8) {
+      id = `dev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+      window.localStorage.setItem(DEVICE_ID_KEY, id);
+    }
+    return id;
+  } catch {
+    return 'dev_fallback';
+  }
+}
+
+export function getDeviceJoinedTournamentIds(): string[] {
+  try {
+    if (typeof window === 'undefined') return [];
+    const raw = window.localStorage.getItem(DEVICE_JOINED_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function recordDeviceJoinedTournament(tournamentId: string) {
+  try {
+    if (typeof window === 'undefined') return;
+    const existing = getDeviceJoinedTournamentIds();
+    if (!existing.includes(tournamentId)) {
+      window.localStorage.setItem(DEVICE_JOINED_KEY, JSON.stringify([...existing, tournamentId]));
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function hasDeviceJoinedTournament(
+  tournamentId: string,
+  myRegistrations: TournamentRegistration[] = []
+): boolean {
+  if (myRegistrations.some((r) => r.tournamentId === tournamentId && r.status !== 'Rejected')) {
+    return true;
+  }
+  const localList = getDeviceJoinedTournamentIds();
+  return localList.includes(tournamentId);
+}
+
 class ApiClient {
   private playerToken: string | null = null;
   private adminToken: string | null = null;
@@ -105,6 +157,11 @@ class ApiClient {
       authType === 'admin' ? this.adminToken : authType === 'player' ? this.playerToken : null;
     if (token) {
       headers.set('Authorization', `Bearer ${token}`);
+    }
+
+    const deviceId = getOrCreateDeviceId();
+    if (deviceId && !headers.has('x-device-id')) {
+      headers.set('x-device-id', deviceId);
     }
 
     const response = await fetch(`${this.baseUrl}${path}`, {
@@ -196,7 +253,7 @@ class ApiClient {
     );
   }
 
-  public joinTournament(
+  public async joinTournament(
     tournamentId: string,
     payload: {
       carromUsername: string;
@@ -208,11 +265,14 @@ class ApiClient {
       proofNote?: string;
     }
   ) {
-    return this.request<{ registration: TournamentRegistration; payment: PaymentRecord }>(
+    const deviceId = getOrCreateDeviceId();
+    const res = await this.request<{ registration: TournamentRegistration; payment: PaymentRecord }>(
       `/api/tournaments/${encodeURIComponent(tournamentId)}/join`,
-      { method: 'POST', body: JSON.stringify(payload) },
+      { method: 'POST', body: JSON.stringify({ ...payload, deviceId }) },
       'player'
     );
+    recordDeviceJoinedTournament(tournamentId);
+    return res;
   }
 
   public reportMatchResult(

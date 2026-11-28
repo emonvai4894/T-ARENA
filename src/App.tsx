@@ -3,7 +3,6 @@ import {
   BarChart3,
   Bell,
   Home,
-  Shield,
   Swords,
   Trophy,
   X,
@@ -44,11 +43,6 @@ export default function App() {
   const [adminMode, setAdminMode] = useState(false);
   const [adminAuthenticated, setAdminAuthenticated] = useState(false);
   const [initialAdminSection, setInitialAdminSection] = useState<AdminSection>('overview');
-  const [playerOnlyMode, setPlayerOnlyMode] = useState<boolean>(
-    () =>
-      (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_APP_MODE ===
-      'player'
-  );
 
   const [backendConnected, setBackendConnected] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(true);
@@ -127,7 +121,7 @@ export default function App() {
           const urlParams = new URLSearchParams(window.location.search);
           const linkedTournament = urlParams.get('tournament');
           const adminSectionParam = urlParams.get('admin');
-          if (adminSectionParam && !playerOnlyMode) {
+          if (adminSectionParam) {
             const validSections: AdminSection[] = [
               'overview',
               'create',
@@ -307,22 +301,17 @@ export default function App() {
               )}
             </button>
 
-            {!playerOnlyMode && (
+            {adminMode && (
               <button
                 type="button"
                 onClick={() => {
-                  setAdminMode((prev) => !prev);
+                  setAdminMode(false);
                   setSelectedTournamentId(null);
                 }}
-                aria-label={adminMode ? t.navPlayer : t.navAdmin}
-                className={`h-8 px-2.5 sm:px-3 text-[11px] font-semibold rounded-full inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-all shadow-xs ${
-                  adminMode
-                    ? 'bg-[#087443] text-white'
-                    : 'bg-white text-[#087443] hover:bg-[#E6F5ED]'
-                }`}
+                aria-label={t.navPlayer}
+                className="h-8 px-2.5 sm:px-3 text-[11px] font-semibold rounded-full inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-all shadow-xs bg-[#087443] text-white hover:bg-[#065b34]"
               >
-                <Shield className="w-3.5 h-3.5" />
-                <span>{adminMode ? t.navPlayer : t.navAdmin}</span>
+                <span>{t.navPlayer}</span>
               </button>
             )}
           </div>

@@ -17,6 +17,7 @@ import {
   formatCurrency,
   formatDateTime,
   formatTournamentPrizeSummary,
+  hasDeviceJoinedTournament,
   type TournamentDetailPayload,
 } from '../../lib/api';
 import {
@@ -117,6 +118,8 @@ export function TournamentDetailView({
     (r) => r.tournamentId === tournamentId && r.status !== 'Rejected'
   );
   const existingPay = myPayments.find((p) => p.tournamentId === tournamentId);
+  const deviceHasJoined = hasDeviceJoinedTournament(tournamentId, myRegistrations);
+  const alreadyJoined = Boolean(existingReg || deviceHasJoined);
 
   const handleCopyNumber = async (num: string, label: string) => {
     try {
@@ -312,7 +315,7 @@ export function TournamentDetailView({
                 : 'bg-white text-slate-700 border border-slate-200 hover:border-[#15965B]/40'
             }`}
           >
-            {existingReg ? t.checkStatus : t.joinTab}
+            {alreadyJoined ? t.checkStatus : t.joinTab}
           </button>
           <button
             type="button"
@@ -481,7 +484,7 @@ export function TournamentDetailView({
               onClick={() => setActiveTab('join')}
               className="w-full min-h-[42px] px-4 py-2 text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-[#15965B] to-[#087443] hover:opacity-95 rounded-xl transition-opacity flex items-center justify-center gap-1.5"
             >
-              {existingReg ? t.checkStatus : t.joinTournament}
+              {alreadyJoined ? t.checkStatus : t.joinTournament}
               <ArrowRight className="w-4 h-4" />
             </button>
           )}
@@ -533,6 +536,20 @@ export function TournamentDetailView({
                 </div>
               )}
             </div>
+          ) : deviceHasJoined ? (
+            <div className="rounded-2xl bg-[#F6FBF8] border border-[#15965B]/25 p-3.5 space-y-2">
+              <div className="flex items-center gap-2">
+                <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+                <p className="text-xs sm:text-sm font-bold text-[#111827]">
+                  {lang === 'bn' ? 'রেজিস্ট্রেশন স্ট্যাটাস: পেন্ডিং (যাচাই চলছে)' : 'Registration Status: Pending Review'}
+                </p>
+              </div>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {lang === 'bn'
+                  ? 'এই ফোন/ডিভাইস থেকে ইতিমধ্যে এই টুর্নামেন্টে জয়েন করার রিকোয়েস্ট জমা দেওয়া হয়েছে। একই টুর্নামেন্টে এক ফোন থেকে একবারই জয়েন করা সম্ভব। আপনার পেমেন্ট তথ্য অ্যাডমিন প্যানেলে যাচাই চলছে।'
+                  : 'A join request has already been submitted for this tournament from this phone/device. You cannot register twice for the same tournament.'}
+              </p>
+            </div>
           ) : existingPay?.status === 'Rejected' ? (
             <div className="rounded-2xl bg-rose-50 border border-rose-200 p-3.5 space-y-1">
               <div className="flex items-center gap-2 text-rose-700 font-bold text-xs sm:text-sm">
@@ -543,7 +560,7 @@ export function TournamentDetailView({
             </div>
           ) : null}
 
-          {!existingReg && tournament.status === 'Open' && !isFull ? (
+          {!alreadyJoined && tournament.status === 'Open' && !isFull ? (
             <form onSubmit={handleJoinSubmit} className="space-y-3.5">
               {/* Payment Instructions Box */}
               <div className="rounded-xl bg-[#F6FBF8] border border-slate-200/80 p-3.5 space-y-2.5">

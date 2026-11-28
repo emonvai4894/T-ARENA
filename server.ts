@@ -592,17 +592,28 @@ async function startServer() {
       ? state.notifications.filter((n) => n.carromPlayerId === currentUser?.carromPoolId)
       : [];
 
-    const playerRegistrations = currentUser
-      ? state.registrations.filter(
-          (r) => r.userId === currentUser?.id || r.carromPlayerId === currentUser?.carromPoolId
-        )
-      : [];
+    const clientDeviceId =
+      typeof req.headers['x-device-id'] === 'string' ? req.headers['x-device-id'].trim() : '';
 
-    const playerPayments = currentUser
-      ? state.payments.filter(
-          (p) => p.userId === currentUser?.id || p.carromPlayerId === currentUser?.carromPoolId
-        )
-      : [];
+    const playerRegistrations = state.registrations.filter((r) => {
+      if (currentUser && (r.userId === currentUser.id || r.carromPlayerId === currentUser.carromPoolId)) {
+        return true;
+      }
+      if (clientDeviceId && r.deviceId && r.deviceId === clientDeviceId) {
+        return true;
+      }
+      return false;
+    });
+
+    const playerPayments = state.payments.filter((p) => {
+      if (currentUser && (p.userId === currentUser.id || p.carromPlayerId === currentUser.carromPoolId)) {
+        return true;
+      }
+      if (clientDeviceId && p.deviceId && p.deviceId === clientDeviceId) {
+        return true;
+      }
+      return false;
+    });
 
     const playerMatches = currentUser
       ? state.matches.filter(
@@ -863,6 +874,11 @@ async function startServer() {
     const envPasscode = process.env.ADMIN_PASSCODE?.trim();
     const state = store.getState();
 
+    if (!state.adminCredentialHash && !envPasscode) {
+      state.adminCredentialHash = hashSecret('12345678');
+      store.persist();
+    }
+
     let valid = false;
     if (state.adminCredentialHash) {
       valid = verifySecret(passcode, state.adminCredentialHash);
@@ -870,9 +886,6 @@ async function startServer() {
       const a = Buffer.from(passcode);
       const b = Buffer.from(envPasscode);
       valid = a.length === b.length && crypto.timingSafeEqual(a, b);
-    } else {
-      res.status(400).json({ error: 'Admin passcode has not been initialized yet.' });
-      return;
     }
 
     if (!valid) {
@@ -976,6 +989,13 @@ async function startServer() {
       return;
     }
 
+    const clientDeviceId =
+      typeof req.headers['x-device-id'] === 'string'
+        ? req.headers['x-device-id'].trim()
+        : typeof req.body?.deviceId === 'string'
+          ? req.body.deviceId.trim()
+          : '';
+
     const confirmedCount = state.registrations.filter(
       (r) => r.tournamentId === tournament.id && r.status === 'Confirmed'
     ).length;
@@ -984,6 +1004,61 @@ async function startServer() {
       return;
     }
 
+    // 1. Device check: strictly one join per phone / device for the same tournament
+    if (clientDeviceId) {
+      const duplicateDevice = state.registrations.find(
+        (r) =>
+          r.tournamentId === tournament.id &&
+          r.status !== 'Rejected' &&
+          r.deviceId &&
+          r.deviceId === clientDeviceId
+      );
+      if (duplicateDevice) {
+        res.status(409).json({
+          error:
+            'এই ফোন/ডিভাইস থেকে ইতিমধ্যে এই টুর্নামেন্টে জয়েন করা হয়েছে। একই টুর্নামেন্টে দ্বিতীয়বার জয়েন করা যাবে না।',
+        });
+        return;
+      }
+    }
+
+    // 2. Contact phone check
+    const cleanContact = contactNumber.replace(/\D/g, '');
+    if (cleanContact.length >= 7) {
+      const duplicateContact = state.registrations.find(
+        (r) =>
+          r.tournamentId === tournament.id &&
+          r.status !== 'Rejected' &&
+          r.contactNumber &&
+          r.contactNumber.replace(/\D/g, '') === cleanContact
+      );
+      if (duplicateContact) {
+        res.status(409).json({
+          error: `এই মোবাইল নম্বর (${contactNumber}) দিয়ে ইতিমধ্যে এই টুর্নামেন্টে জয়েন করা হয়েছে। একই টুর্নামেন্টে দ্বিতীয়বার জয়েন করা যাবে না।`,
+        });
+        return;
+      }
+    }
+
+    // 3. Sender number check
+    const cleanSender = senderNumber.replace(/\D/g, '');
+    if (cleanSender.length >= 7) {
+      const duplicateSender = state.payments.find(
+        (p) =>
+          p.tournamentId === tournament.id &&
+          p.status !== 'Rejected' &&
+          p.senderNumber &&
+          p.senderNumber.replace(/\D/g, '') === cleanSender
+      );
+      if (duplicateSender) {
+        res.status(409).json({
+          error: `এই পেমেন্ট নম্বর (${senderNumber}) দিয়ে ইতিমধ্যে এই টুর্নামেন্টে রেজিস্ট্রেশন করা হয়েছে।`,
+        });
+        return;
+      }
+    }
+
+    // 4. Carrom Player ID check
     const duplicatePlayer = state.registrations.find(
       (r) =>
         r.tournamentId === tournament.id &&
@@ -993,7 +1068,7 @@ async function startServer() {
     );
     if (duplicatePlayer) {
       res.status(409).json({
-        error: `This player (${carromPlayerId}) already has a ${duplicatePlayer.status} registration in this tournament.`,
+        error: `এই খেলোয়াড় (${carromPlayerId}) ইতিমধ্যে এই টুর্নামেন্টে রেজিস্ট্রেশন করেছেন (${duplicatePlayer.status})।`,
       });
       return;
     }
@@ -1019,6 +1094,7 @@ async function startServer() {
       id: `reg-${crypto.randomUUID().slice(0, 8)}`,
       tournamentId: tournament.id,
       userId: linkedUser?.id,
+      deviceId: clientDeviceId || undefined,
       carromUsername,
       carromPlayerId,
       contactNumber,
@@ -1032,6 +1108,7 @@ async function startServer() {
       tournamentId: tournament.id,
       tournamentTitle: tournament.title,
       userId: linkedUser?.id,
+      deviceId: clientDeviceId || undefined,
       carromUsername,
       carromPlayerId,
       contactNumber,

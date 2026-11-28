@@ -145,7 +145,7 @@ export function sanitizeUser(user: StoredUser): UserProfile {
 
 function createSeedState(): DatabaseState {
   return {
-    adminCredentialHash: null,
+    adminCredentialHash: hashSecret('12345678'),
     users: [],
     tournaments: [],
     registrations: [],

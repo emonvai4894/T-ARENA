@@ -1,4 +1,4 @@
-import { ArrowLeft, Globe, KeyRound, Lock, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Globe, Lock, ShieldCheck } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../../lib/api';
 import { translations, type Lang } from '../../lib/i18n';
@@ -26,13 +26,11 @@ export function AdminAuthGate({
 }: AdminAuthGateProps) {
   const t = translations[lang];
   const [loadingStatus, setLoadingStatus] = useState(true);
-  const [needsSetup, setNeedsSetup] = useState(false);
   const [configuredViaEnv, setConfiguredViaEnv] = useState(false);
   const [serverReachable, setServerReachable] = useState(true);
   const [showServerConfig, setShowServerConfig] = useState(false);
   const [draftServerUrl, setDraftServerUrl] = useState(serverUrl);
   const [passcode, setPasscode] = useState('');
-  const [confirmPasscode, setConfirmPasscode] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -47,7 +45,6 @@ export function AdminAuthGate({
       .then((res) => {
         if (!active) return;
         setServerReachable(true);
-        setNeedsSetup(res.needsSetup);
         setConfiguredViaEnv(res.configuredViaEnv);
       })
       .catch((err) => {
@@ -67,7 +64,7 @@ export function AdminAuthGate({
     return () => {
       active = false;
     };
-  }, [serverUrl]);
+  }, [serverUrl, standalone, onError, lang]);
 
   const handleSaveServer = (e: FormEvent) => {
     e.preventDefault();
@@ -96,57 +93,37 @@ export function AdminAuthGate({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (needsSetup) {
-      if (passcode.length < 8) {
-        onError(
-          lang === 'bn' ? 'পাসকোড খুব ছোট' : 'Passcode too short',
-          lang === 'bn'
-            ? 'কমপক্ষে ৮ অক্ষরের অ্যাডমিন পাসকোড দিন।'
-            : 'Choose an admin passcode of at least 8 characters.'
-        );
-        return;
+    if (!passcode.trim()) {
+      onError(
+        lang === 'bn' ? 'পাসকোড প্রয়োজন' : 'Passcode required',
+        lang === 'bn' ? 'অনুগ্রহ করে অ্যাডমিন পাসকোড লিখুন।' : 'Please enter your admin passcode.'
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await api.adminLogin(passcode);
+      onSuccess(lang === 'bn' ? 'অ্যাডমিন লগইন সম্পন্ন' : 'Admin Authenticated');
+      onAuthenticated(res.token);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.toLowerCase().includes('not been initialized') || msg.toLowerCase().includes('setup')) {
+        try {
+          const claimRes = await api.claimAdminPasscode(passcode);
+          onSuccess(lang === 'bn' ? 'অ্যাডমিন লগইন সম্পন্ন' : 'Admin Authenticated');
+          onAuthenticated(claimRes.token);
+          return;
+        } catch {
+          // Fall through to show error
+        }
       }
-      if (passcode !== confirmPasscode) {
-        onError(
-          lang === 'bn' ? 'পাসকোড মিলছে না' : 'Passcodes do not match',
-          lang === 'bn'
-            ? 'একই অ্যাডমিন পাসকোড দুবার লিখুন।'
-            : 'Confirm your admin passcode identically.'
-        );
-        return;
-      }
-      setSubmitting(true);
-      try {
-        const res = await api.claimAdminPasscode(passcode);
-        onSuccess(
-          lang === 'bn' ? 'অ্যাডমিন অ্যাক্সেস নিশ্চিত' : 'Admin Access Claimed',
-          lang === 'bn'
-            ? 'আপনার অ্যাডমিন পাসকোড সার্ভারে নিরাপদে সংরক্ষিত হয়েছে।'
-            : 'Your admin passcode has been securely hashed on the server.'
-        );
-        onAuthenticated(res.token);
-      } catch (err) {
-        onError(
-          lang === 'bn' ? 'সেটআপ ব্যর্থ' : 'Setup failed',
-          err instanceof Error ? err.message : undefined
-        );
-      } finally {
-        setSubmitting(false);
-      }
-    } else {
-      setSubmitting(true);
-      try {
-        const res = await api.adminLogin(passcode);
-        onSuccess(lang === 'bn' ? 'অ্যাডমিন লগইন সম্পন্ন' : 'Admin Authenticated');
-        onAuthenticated(res.token);
-      } catch (err) {
-        onError(
-          lang === 'bn' ? 'অ্যাক্সেস বাতিল' : 'Access Denied',
-          err instanceof Error ? err.message : undefined
-        );
-      } finally {
-        setSubmitting(false);
-      }
+      onError(
+        lang === 'bn' ? 'পাসকোড সঠিক নয়' : 'Incorrect Passcode',
+        err instanceof Error ? err.message : undefined
+      );
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -156,17 +133,17 @@ export function AdminAuthGate({
         <button
           type="button"
           onClick={onExit}
-          className="mb-3 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl inline-flex items-center gap-1.5"
+          className="mb-3 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl inline-flex items-center gap-1.5 hover:bg-slate-50 transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           {t.backToPlayerApp}
         </button>
       )}
 
-      <div className="card-elevated p-5 sm:p-6">
+      <div className="card-elevated p-5 sm:p-6 bg-white rounded-2xl border border-slate-200/80 shadow-xs">
         <div className="flex items-start justify-between gap-2 mb-3">
           <div className="w-10 h-10 rounded-xl bg-[#E6F5ED] text-[#15965B] flex items-center justify-center">
-            {needsSetup ? <KeyRound className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
+            <Lock className="w-5 h-5" />
           </div>
           {standalone && onChangeServerUrl && (
             <button
@@ -181,16 +158,14 @@ export function AdminAuthGate({
         </div>
 
         <h1 className="font-display text-lg font-extrabold text-[#111827]">
-          {needsSetup ? t.initAdminAccess : t.adminPortal}
+          {t.adminPortal}
         </h1>
         <p className="text-xs text-slate-600 mt-1 leading-relaxed">
           {loadingStatus
             ? t.verifying
-            : needsSetup
-              ? t.adminSetupDesc
-              : configuredViaEnv
-                ? t.adminEnvDesc
-                : t.adminClaimedDesc}
+            : configuredViaEnv
+              ? t.adminEnvDesc
+              : t.adminClaimedDesc}
         </p>
 
         {standalone && onChangeServerUrl && (showServerConfig || !serverReachable) && (
@@ -223,45 +198,29 @@ export function AdminAuthGate({
           <form onSubmit={handleSubmit} className="mt-4 space-y-3">
             <div>
               <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                {needsSetup ? t.createAdminPasscodeLabel : t.adminPasscodeLabel}
+                {t.adminPasscodeLabel}
               </label>
               <input
                 type="password"
                 required
+                autoFocus
                 value={passcode}
                 onChange={(e) => setPasscode(e.target.value)}
                 placeholder="••••••••"
                 className="w-full min-h-[40px] px-3 py-1.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#15965B]/25 focus:border-[#15965B]"
               />
+              <p className="mt-1 text-[11px] text-slate-400">
+                {lang === 'bn' ? 'ডিফল্ট পাসকোড: 12345678' : 'Default passcode: 12345678'}
+              </p>
             </div>
-
-            {needsSetup && (
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                  {t.confirmAdminPasscodeLabel}
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={confirmPasscode}
-                  onChange={(e) => setConfirmPasscode(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full min-h-[40px] px-3 py-1.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#15965B]/25 focus:border-[#15965B]"
-                />
-              </div>
-            )}
 
             <button
               type="submit"
               disabled={submitting}
-              className="w-full min-h-[42px] px-4 py-2 text-xs sm:text-sm font-bold text-white bg-[#15965B] hover:bg-[#087443] rounded-xl transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full min-h-[42px] px-4 py-2 text-xs sm:text-sm font-bold text-white bg-[#15965B] hover:bg-[#087443] rounded-xl transition-colors flex items-center justify-center gap-2 disabled:opacity-50 shadow-xs"
             >
               <ShieldCheck className="w-4 h-4" />
-              {submitting
-                ? t.verifying
-                : needsSetup
-                  ? t.claimAdmin
-                  : t.unlockAdmin}
+              {submitting ? t.verifying : t.unlockAdmin}
             </button>
           </form>
         )}

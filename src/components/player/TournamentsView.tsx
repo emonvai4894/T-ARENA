@@ -1,5 +1,6 @@
 import { Search, Trophy } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { hasDeviceJoinedTournament } from '../../lib/api';
 import { localizeTournament, translations, type Lang } from '../../lib/i18n';
 import type { Tournament, TournamentRegistration } from '../../types/tournament';
 import { TournamentCard } from './TournamentCard';
@@ -48,7 +49,9 @@ export function TournamentsView({
     const reg = myRegistrations.find(
       (r) => r.tournamentId === tournamentId && r.status !== 'Rejected'
     );
-    return reg?.status;
+    if (reg) return reg.status;
+    if (hasDeviceJoinedTournament(tournamentId, myRegistrations)) return 'Pending';
+    return undefined;
   };
 
   const tabs: Array<{ id: FilterStatus; label: string }> = [

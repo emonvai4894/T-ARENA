@@ -60,6 +60,7 @@ export interface TournamentRegistration {
   id: string;
   tournamentId: string;
   userId?: string;
+  deviceId?: string;
   carromUsername: string;
   carromPlayerId: string;
   contactNumber: string;
@@ -78,6 +79,7 @@ export interface PaymentRecord {
   tournamentId: string;
   tournamentTitle?: string;
   userId?: string;
+  deviceId?: string;
   carromUsername: string;
   carromPlayerId: string;
   contactNumber: string;
